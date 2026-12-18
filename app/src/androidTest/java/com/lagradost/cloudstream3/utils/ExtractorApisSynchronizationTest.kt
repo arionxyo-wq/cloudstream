@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.PluginManager
 import kotlinx.coroutines.Dispatchers
