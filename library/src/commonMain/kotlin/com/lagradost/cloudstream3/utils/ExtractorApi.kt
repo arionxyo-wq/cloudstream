@@ -858,12 +858,15 @@ suspend fun loadExtractor(
     // Ensure this coroutine has not timed out
     coroutineScope { ensureActive() }
 
+    // Snapshot before URL resolution or extractor work, and never hold the monitor during either.
+    // An in-flight snapshot may still invoke an extractor after its plugin has been unloaded.
+    val extractorSnapshot = extractorApisSnapshot()
     val currentUrl = unshortenLinkSafe(url)
     val compareUrl = currentUrl.lowercase().replace(schemaStripRegex, "")
 
     // Iterate in reverse order so the new registered ExtractorApi takes priority
-    for (index in extractorApis.lastIndex downTo 0) {
-        val extractor = extractorApis[index]
+    for (index in extractorSnapshot.lastIndex downTo 0) {
+        val extractor = extractorSnapshot[index]
         if (compareUrl.startsWith(extractor.mainUrl.replace(schemaStripRegex, ""))) {
             try {
                 extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
@@ -879,8 +882,8 @@ suspend fun loadExtractor(
     }
 
     // this is to match mirror domains - like example.com, example.net
-    for (index in extractorApis.lastIndex downTo 0) {
-        val extractor = extractorApis[index]
+    for (index in extractorSnapshot.lastIndex downTo 0) {
+        val extractor = extractorSnapshot[index]
         if (FuzzySearch.partialRatio(
                 extractor.mainUrl,
                 currentUrl
@@ -1240,12 +1243,16 @@ val extractorApis: MutableList<ExtractorApi> = arrayListOf(
     ByseQekaho(),
 )
 
+/** Snapshot the shared list while holding its monitor; callers must not hold the lock afterward. */
+internal fun extractorApisSnapshot(): List<ExtractorApi> =
+    synchronized(extractorApis) { extractorApis.toList() }
 
 fun getExtractorApiFromName(name: String): ExtractorApi {
-    for (api in extractorApis) {
+    val extractorSnapshot = extractorApisSnapshot()
+    for (api in extractorSnapshot) {
         if (api.name == name) return api
     }
-    return extractorApis[0]
+    return extractorSnapshot[0]
 }
 
 fun requireReferer(name: String): Boolean {
